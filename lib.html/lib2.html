@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Library System</title>
+
+<style>
+body {
+  margin:0;
+  font-family:Segoe UI;
+  background:#f4f6f9;
+}
+
+/* LOGIN */
+#loginBox {
+  height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:linear-gradient(135deg,#1f2d3d,#4ca1af);
+}
+.login-card {
+  background:white;
+  padding:20px;
+  border-radius:10px;
+  width:260px;
+  text-align:center;
+}
+.login-card input {
+  width:85%;
+  padding:8px;
+  margin:6px;
+}
+
+/* BUTTON */
+button {
+  padding:6px 10px;
+  border:none;
+  border-radius:5px;
+  color:white;
+  cursor:pointer;
+}
+.login-btn{background:#3498db;}
+.add{background:#28a745;}
+.new{background:#6c757d;}
+.delete{background:#dc3545;}
+.return{background:#17a2b8;}
+.edit{background:#ffc107;color:black;}
+
+/* LAYOUT */
+.sidebar {
+  width:200px;
+  height:100vh;
+  background:#1f2d3d;
+  color:white;
+  position:fixed;
+  padding:20px;
+}
+.main {
+  margin-left:200px;
+}
+
+/* HEADER */
+.header {
+  background:white;
+  padding:10px 20px;
+  display:flex;
+  justify-content:space-between;
+  box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+/* FORM */
+.form {
+  background:white;
+  margin:10px 20px;
+  padding:15px;
+  border-radius:8px;
+}
+.form label {
+  display:block;
+  font-size:13px;
+  margin-top:5px;
+}
+.form input {
+  width:180px;
+  padding:6px;
+  margin-bottom:5px;
+  border:1px solid #ccc;
+  border-radius:5px;
+}
+
+/* TABLE */
+.table-box {
+  margin:10px 20px;
+}
+table {
+  width:100%;
+  background:white;
+  border-collapse:collapse;
+}
+th {
+  background:#2c3e50;
+  color:white;
+  padding:8px;
+}
+td {
+  padding:8px;
+}
+.overdue { background:#ffe6e6; }
+.available { background:#e8f5e9; }
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox">
+<div class="login-card">
+<h3>Login</h3>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password"><br>
+<button class="login-btn" onclick="login()">Login</button>
+<p id="err" style="color:red;"></p>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+
+<div class="sidebar">
+<h3>📚 Library</h3>
+</div>
+
+<div class="main">
+
+<div class="header">
+<h3>Library System</h3>
+<input id="search" placeholder="Search..." onkeyup="search()">
+</div>
+
+<!-- FORM -->
+<div class="form">
+<label>ID</label>
+<input id="id" placeholder="Enter ID">
+
+<label>Student</label>
+<input id="student" placeholder="Enter Student">
+
+<label>Roll</label>
+<input id="roll" placeholder="Enter Roll">
+
+<label>Issue Date</label>
+<input id="issue" type="date">
+
+<label>Return Date</label>
+<input id="returnDate" type="date">
+
+<label><input type="checkbox" id="returned"> Returned</label>
+
+<br>
+<button class="add" onclick="save()">Save</button>
+<button class="new" onclick="clearForm()">New</button>
+</div>
+
+<!-- TABLE -->
+<div class="table-box">
+<table>
+<thead>
+<tr>
+<th>ID</th><th>Student</th><th>Roll</th>
+<th>Issue</th><th>Return</th>
+<th>Status</th><th>Fine</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+</div>
+
+</div>
+</div>
+
+<script>
+let books = JSON.parse(localStorage.getItem("books"))||[];
+let username="admin",password="1234";
+let editIndex=-1;
+
+const rate=10,grace=3;
+
+/* LOGIN */
+function login(){
+  if(user.value===username && pass.value===password){
+    loginBox.style.display="none";
+    app.style.display="block";
+    render();
+  } else {
+    err.innerText="Wrong login";
+  }
+}
+
+/* ENTER FLOW */
+let fields=["id","student","roll","issue","returnDate"];
+fields.forEach((f,i)=>{
+  document.getElementById(f).addEventListener("keydown",e=>{
+    if(e.key==="Enter"){
+      e.preventDefault();
+      if(i<fields.length-1) document.getElementById(fields[i+1]).focus();
+      else save();
+    }
+  });
+});
+
+/* CLEAR */
+function clearForm(){
+  document.querySelectorAll(".form input").forEach(i=>{
+    if(i.type==="checkbox") i.checked=false;
+    else i.value="";
+  });
+  editIndex=-1;
+}
+
+/* FINE */
+function calc(d){
+  if(!d) return 0;
+  let days=Math.floor((new Date()-new Date(d))/(1000*60*60*24));
+  return days>grace?(days-grace)*rate:0;
+}
+
+/* STATUS */
+function status(b){
+  if(b.returned) return "Available";
+  return calc(b.returnDate)>0?"Overdue":"Issued";
+}
+
+/* SAVE */
+function save(){
+  let book={
+    id:id.value,
+    student:student.value,
+    roll:roll.value,
+    issue:issue.value,
+    returnDate:returnDate.value,
+    returned:returned.checked
+  };
+
+  if(editIndex==-1) books.push(book);
+  else books[editIndex]=book;
+
+  localStorage.setItem("books",JSON.stringify(books));
+  render();
+  clearForm();
+}
+
+/* RENDER */
+function render(data=books){
+  table.innerHTML="";
+  data.forEach((b,i)=>{
+    let fi=calc(b.returnDate);
+    let s=status(b);
+
+    table.innerHTML+=`
+    <tr class="${s==='Overdue'?'overdue':s==='Available'?'available':''}">
+    <td>${b.id}</td>
+    <td>${b.student}</td>
+    <td>${b.roll}</td>
+    <td>${b.issue}</td>
+    <td>${b.returnDate}</td>
+    <td>${s}</td>
+    <td>${b.returned?0:fi}</td>
+    <td>
+    <button class="edit" onclick="edit(${i})">Edit</button>
+    <button class="delete" onclick="del(${i})">Del</button>
+    <button class="return" onclick="ret(${i})">Return</button>
+    </td>
+    </tr>`;
+  });
+}
+
+/* EDIT */
+function edit(i){
+  let b=books[i];
+  id.value=b.id;
+  student.value=b.student;
+  roll.value=b.roll;
+  issue.value=b.issue;
+  returnDate.value=b.returnDate;
+  returned.checked=b.returned;
+  editIndex=i;
+}
+
+/* DELETE */
+function del(i){
+  books.splice(i,1);
+  localStorage.setItem("books",JSON.stringify(books));
+  render();
+}
+
+/* RETURN */
+function ret(i){
+  books[i].returned=true;
+  localStorage.setItem("books",JSON.stringify(books));
+  render();
+}
+
+/* SEARCH */
+function search(){
+  let k=search.value.toLowerCase();
+  let f=books.filter(b=>b.student.toLowerCase().includes(k)||b.roll.toLowerCase().includes(k));
+  render(f);
+}
+</script>
+
+</body>
+</html>
